@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CalcESP32S3 Web Flasher</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.1.0/dist/web/install-button.js?module"></script>
+<style>
+  :root {
+    --bg: #f6f7f4; --card: #ffffff; --fg: #1d2321; --muted: #5c6662; --line: #dde2dc;
+    --accent: #8a1538; --accent-fg: #fff; --lcd: #b9c7a4; --lcd-fg: #1c2a1a; --code: #eef1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121614; --card: #1b201e; --fg: #e6ebe7; --muted: #9aa5a0; --line: #2c3431;
+            --accent: #d2466f; --accent-fg: #fff; --lcd: #3d4a35; --lcd-fg: #dfe9cf; --code: #232a27; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.8rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+  .step { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+          background: var(--accent); color: var(--accent-fg); font-size: .85rem; font-weight: 700; margin-right: 8px; }
+  ol, ul { padding-left: 20px; margin: 8px 0; }
+  li { margin: 4px 0; }
+  code, kbd { background: var(--code); border-radius: 4px; padding: 1px 5px; font-size: .9em;
+              font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  .warn { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--code); border-radius: 0 8px 8px 0; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+  .tbl { overflow-x: auto; }
+  esp-web-install-button { --esp-tools-button-color: var(--accent); --esp-tools-button-text-color: var(--accent-fg); }
+  button.btn { font: inherit; font-size: .92rem; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+               border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  #term { background: var(--lcd); color: var(--lcd-fg); border-radius: 8px; padding: 12px; height: 340px; overflow: auto;
+          font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; margin: 0; }
+  #status { font-size: .9rem; color: var(--muted); }
+  .ver { font-size: .85rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>CalcESP32S3</h1>
+  <p class="sub">Teclado de membrana de calculadora (AL82MS / fx-82MS) com mapeamento automático, display JLX12832G e ESP32-S3.
+     <span class="ver">Firmware __VERSION__</span></p>
+
+  <section class="card">
+    <h2><span class="step">1</span>Gravar o firmware</h2>
+    <p>Use <b>Chrome</b> ou <b>Edge</b> no computador. Conecte o ESP32-S3 pela porta USB e clique:</p>
+    <esp-web-install-button manifest="manifest.json">
+      <span slot="unsupported">Seu navegador não suporta Web Serial. Use Chrome ou Edge no computador.</span>
+      <span slot="not-allowed">A página precisa ser aberta via HTTPS.</span>
+    </esp-web-install-button>
+    <p class="muted">Se a placa não aparecer: segure <kbd>BOOT</kbd>, aperte e solte <kbd>RST</kbd>, solte <kbd>BOOT</kbd> e tente de novo.
+       Depois de gravar, aperte <kbd>RST</kbd>.</p>
+    <div class="warn">Na primeira gravação, marque <b>apagar o dispositivo</b>. Em <b>atualizações</b>, deixe desmarcado: assim o mapa do teclado salvo na flash é preservado.</div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">2</span>Mapear o teclado e ver o relatório</h2>
+    <p>Na primeira vez o display pede cada tecla (“Aperte: SHIFT”…). Este terminal mostra o relatório completo: tecla → vias/GPIO, matriz linhas × colunas e código C.</p>
+    <div class="row">
+      <button class="btn primary" id="connect">Conectar serial</button>
+      <button class="btn" data-cmd="L" disabled>L · Mapear teclas</button>
+      <button class="btn" data-cmd="P" disabled>P · Relatório</button>
+      <button class="btn" data-cmd="R" disabled>R · Monitor de pares</button>
+      <button class="btn" data-cmd="T" disabled>T · Teste do display</button>
+      <button class="btn" id="copy">Copiar texto</button>
+      <button class="btn" id="clear">Limpar</button>
+    </div>
+    <pre id="term">Clique em “Conectar serial” e escolha a porta do ESP32-S3 (115200).</pre>
+    <p id="status">Desconectado.</p>
+    <p class="muted">Desconecte o terminal antes de usar o botão de gravação (a porta só pode ser usada por um de cada vez).
+       No monitor de pares (<code>R</code>), qualquer outro botão sai do modo.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">3</span>Ligações</h2>
+    <p class="muted">Vias numeradas olhando o <b>verso</b> da membrana (texto “AL82MS-B-2R” legível, fita para cima), da esquerda para a direita.</p>
+    <div class="tbl"><table>
+      <tr><th>Via</th><th>V1</th><th>V2</th><th>V3</th><th>V4</th><th>V5</th><th>V6</th><th>V7</th><th>V8</th><th>V9</th><th>V10</th></tr>
+      <tr><td>GPIO</td><td>1</td><td>2</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td></tr>
+      <tr><th>Via</th><th>V11</th><th>V12</th><th>V13</th><th>V14</th><th>V15</th><th>V16</th><th>V17</th><th>V18</th><th>V19</th><th></th></tr>
+      <tr><td>GPIO</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>21</td><td>47</td><td></td></tr>
+    </table></div>
+    <div class="tbl" style="margin-top:14px"><table>
+      <tr><th>Display JLX12832G</th><th>Ligar em</th></tr>
+      <tr><td>1 ROM-IN · 2 ROM-OUT · 3 ROM-SCK</td><td>sem ligação</td></tr>
+      <tr><td>4 ROM-CS</td><td>3V3</td></tr>
+      <tr><td>5 LEDA</td><td>100 Ω → GPIO 48</td></tr>
+      <tr><td>6 VSS · 7 VDD</td><td>GND · 3V3</td></tr>
+      <tr><td>8 SCK · 9 SDA</td><td>GPIO 39 · GPIO 40</td></tr>
+      <tr><td>10 RS · 11 RST · 12 CS</td><td>GPIO 41 · GPIO 42 · GPIO 38</td></tr>
+    </table></div>
+    <div class="warn">A fita da membrana é colada a quente: solde os fios nas ilhas da placa original e corte as trilhas que vão para o chip da calculadora.</div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const term = document.getElementById('term');
+  const status = document.getElementById('status');
+  const btnConnect = document.getElementById('connect');
+  const cmdBtns = [...document.querySelectorAll('button[data-cmd]')];
+  let port = null, reader = null, writer = null, keepReading = false;
+
+  const append = (txt) => {
+    const atBottom = term.scrollTop + term.clientHeight >= term.scrollHeight - 8;
+    term.textContent += txt;
+    if (term.textContent.length > 200000) term.textContent = term.textContent.slice(-150000);
+    if (atBottom) term.scrollTop = term.scrollHeight;
+  };
+  const setConnected = (on) => {
+    btnConnect.textContent = on ? 'Desconectar' : 'Conectar serial';
+    cmdBtns.forEach(b => b.disabled = !on);
+    status.textContent = on ? 'Conectado (115200).' : 'Desconectado.';
+  };
+
+  async function connect() {
+    if (!('serial' in navigator)) { status.textContent = 'Web Serial indisponível: use Chrome ou Edge no computador.'; return; }
+    try {
+      port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+    } catch (e) { status.textContent = 'Não conectou: ' + e.message; port = null; return; }
+    term.textContent = '';
+    writer = port.writable.getWriter();
+    setConnected(true);
+    keepReading = true;
+    const dec = new TextDecoder();
+    while (port && port.readable && keepReading) {
+      reader = port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) append(dec.decode(value, { stream: true }));
+        }
+      } catch (e) { append('\n[erro de leitura: ' + e.message + ']\n'); }
+      finally { reader.releaseLock(); }
+    }
+  }
+
+  async function disconnect() {
+    keepReading = false;
+    try { if (reader) await reader.cancel(); } catch (e) {}
+    try { if (writer) { writer.releaseLock(); writer = null; } } catch (e) {}
+    try { if (port) await port.close(); } catch (e) {}
+    port = null;
+    setConnected(false);
+  }
+
+  btnConnect.addEventListener('click', () => port ? disconnect() : connect());
+  cmdBtns.forEach(b => b.addEventListener('click', async () => {
+    if (!writer) return;
+    await writer.write(new TextEncoder().encode(b.dataset.cmd));
+  }));
+  document.getElementById('clear').addEventListener('click', () => { term.textContent = ''; });
+  document.getElementById('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(term.textContent); status.textContent = 'Texto copiado.'; }
+    catch (e) { status.textContent = 'Não foi possível copiar: ' + e.message; }
+  });
+})();
+</script>
+</body>
+</html>

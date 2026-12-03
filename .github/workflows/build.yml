@@ -1,0 +1,103 @@
+name: Firmware + Web Flasher
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FQBN: "esp32:esp32:esp32s3:CDCOnBoot=cdc"
+  ESP32_CORE: "3.0.7"
+  SKETCH: firmware/CalcESP32S3
+
+jobs:
+  test:
+    name: Testes do motor de calculo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compila e roda testes (PC)
+        run: |
+          g++ -std=c++17 -Wall -Wextra -I${SKETCH} tests/test_calc.cpp ${SKETCH}/calc.cpp -o test_calc
+          ./test_calc
+
+  build:
+    name: Compila firmware ESP32-S3
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Cache do core ESP32
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino15-esp32-${{ env.ESP32_CORE }}
+
+      - name: Instala core ESP32
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@${ESP32_CORE}
+
+      - name: Compila
+        run: arduino-cli compile --fqbn "${FQBN}" --output-dir build --warnings default "${SKETCH}"
+
+      - name: Gera binario unico (offset 0x0)
+        run: |
+          ls -la build
+          if [ ! -f build/CalcESP32S3.ino.merged.bin ]; then
+            pip install --quiet esptool
+            BOOT_APP0=$(find ~/.arduino15/packages/esp32/hardware -name boot_app0.bin | head -1)
+            esptool.py --chip esp32s3 merge_bin -o build/CalcESP32S3.ino.merged.bin \
+              --flash_mode keep --flash_freq keep --flash_size keep \
+              0x0 build/CalcESP32S3.ino.bootloader.bin \
+              0x8000 build/CalcESP32S3.ino.partitions.bin \
+              0xe000 "$BOOT_APP0" \
+              0x10000 build/CalcESP32S3.ino.bin
+          fi
+
+      - name: Monta site do Web Flasher
+        run: |
+          mkdir -p site/firmware
+          cp -r webflasher/* site/
+          cp build/CalcESP32S3.ino.merged.bin site/firmware/CalcESP32S3.bin
+          VER="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+          sed -i "s/__VERSION__/${VER}/g" site/manifest.json site/index.html
+
+      - name: Binarios para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: CalcESP32S3-firmware
+          path: build/*.bin
+
+      - name: Artefato do Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Publica no GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
