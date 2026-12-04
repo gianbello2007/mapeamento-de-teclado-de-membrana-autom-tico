@@ -1,8 +1,21 @@
-# Mapeamento automático de teclado de membrana: CalcESP32S3
+# Calculadora improvisada
 
-Teclado de membrana de calculadora (AL82MS-B-2R, clone fx-82MS) ligado direto nos GPIOs de um **ESP32-S3**, com display **JLX12832G-509** (ST7567, 128x32), funcionando como calculadora científica. O firmware descobre sozinho qual par de trilhas cada tecla fecha.
+Uma calculadora científica montada a partir de peças avulsas: o teclado de membrana de uma calculadora (AL82MS-B-2R, clone fx-82MS) ligado direto nos GPIOs de um **ESP32-S3**, com display **JLX12832G-509** (ST7567, 128x32). O firmware descobre sozinho qual par de trilhas cada tecla fecha.
 
 Com um **código secreto**, a calculadora abre um modo oculto: **chat com IA** pelo Wi-Fi do ESP32-S3 (Claude, Gemini, Groq, OpenAI…), com digitação de letras pelo próprio teclado, e apps de **cálculo, equações e geometria analítica** (veja a [seção 6](#6-modo-oculto-apps-de-matemática-e-chat-com-ia)).
+
+> O projeto começou como *mapeamento automático de teclado de membrana*. Esse mapeamento hoje é uma das etapas para chegar na calculadora final. O repositório e o firmware (`CalcESP32S3`) mantêm os nomes antigos para não quebrar links e o Web Flasher.
+
+## Etapas do projeto
+
+| Etapa | O que é feito | Onde | Situação |
+|---|---|---|---|
+| 1. Identificar as peças | Analisar a membrana (19 vias, 50 teclas) e o display | [Seção 1](#1-o-que-as-fotos-mostram) | ✅ feito |
+| 2. Ligar o hardware | Soldar as 19 vias e o display nos GPIOs do ESP32-S3 | [Seção 2](#2-ligações) | ✅ feito |
+| 3. Gravar o firmware | Pelo Web Flasher ou pela Arduino IDE | [Seção 3](#3-gravar-o-firmware) | ✅ feito |
+| 4. **Mapear o teclado de membrana** | O firmware testa os 171 pares de vias e descobre qual par cada tecla fecha | [Seção 4](#4-mapeamento-das-teclas-2-minutos-uma-vez-só) | ✅ feito |
+| 5. Calculadora científica | Funções da fx-82MS com o teclado já mapeado | [Seção 5](#5-funções-da-calculadora) | ✅ feito (falta o modo estatístico SD) |
+| 6. Projeto final: modo oculto com IA | Chat com IA pelo Wi-Fi e apps de matemática | [Seção 6](#6-modo-oculto-apps-de-matemática-e-chat-com-ia) | ✅ feito, falta testar tudo no hardware real |
 
 ## ⚡ Web Flasher
 **https://gianbello2007.github.io/mapeamento-de-teclado-de-membrana-autom-tico/**
