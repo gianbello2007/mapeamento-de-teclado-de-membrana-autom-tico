@@ -7,9 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -84,20 +82,14 @@ jobs:
           name: CalcESP32S3-firmware
           path: build/*.bin
 
-      - name: Artefato do Pages
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
+      # Publica no branch gh-pages: o GitHub Pages passa a servir esse branch
+      # (sem precisar ativar "GitHub Actions" como fonte nas configuracoes).
+      - name: Publica no branch gh-pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: site
-
-  deploy:
-    name: Publica no GitHub Pages
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          publish_branch: gh-pages
+          force_orphan: true
+          commit_message: "Web Flasher ${{ github.sha }}"

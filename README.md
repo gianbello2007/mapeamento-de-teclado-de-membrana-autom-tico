@@ -5,8 +5,11 @@ Teclado de membrana de calculadora (AL82MS-B-2R, clone fx-82MS) ligado direto no
 ## ⚡ Web Flasher
 **https://gianbello2007.github.io/mapeamento-de-teclado-de-membrana-autom-tico/**
 
+Link alternativo (funciona mesmo antes de o Pages estar ativo, servido direto do branch `gh-pages`):
+https://raw.githack.com/gianbello2007/mapeamento-de-teclado-de-membrana-autom-tico/gh-pages/index.html
+
 Grave o firmware pelo navegador (Chrome/Edge), sem instalar nada. A mesma página tem um terminal serial para fazer o mapeamento e copiar o relatório do teclado.
-O binário é compilado pelo GitHub Actions a cada push em `main` (`.github/workflows/build.yml`) e também fica disponível como artefato da execução.
+O binário é compilado pelo GitHub Actions a cada push em `main` (`.github/workflows/build.yml`) e publicado, junto com a página, no branch `gh-pages`. Se o link principal der 404, abra **Settings → Pages** e escolha *Deploy from a branch → `gh-pages` / (root)*.
 
 | | |
 |---|---|
