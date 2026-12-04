@@ -11,7 +11,7 @@ Link alternativo (funciona mesmo antes de o Pages estar ativo, servido direto do
 https://raw.githack.com/gianbello2007/mapeamento-de-teclado-de-membrana-autom-tico/gh-pages/index.html
 
 Grave o firmware pelo navegador (Chrome/Edge), sem instalar nada. A mesma página tem um terminal serial para fazer o mapeamento e copiar o relatório do teclado.
-O binário é compilado pelo GitHub Actions a cada push em `main` (`.github/workflows/build.yml`) e publicado, junto com a página, no branch `gh-pages`. Se o link principal der 404, abra **Settings → Pages** e escolha *Deploy from a branch → `gh-pages` / (root)*.
+O binário é compilado pelo GitHub Actions a cada push em `main` (`.github/workflows/build.yml`) e publicado, junto com a página, no branch `gh-pages`. Se o link principal der 404, abra **Settings → Pages** e escolha *Deploy from a branch → `gh-pages`* (a pasta pode ser `/ (root)` ou `/docs`, as duas funcionam).
 
 | | |
 |---|---|

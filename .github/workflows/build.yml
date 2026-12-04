@@ -85,6 +85,11 @@ jobs:
           cp build/CalcESP32S3.ino.merged.bin site/firmware/CalcESP32S3-completo.bin
           VER="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
           sed -i "s/__VERSION__/${VER}/g" site/manifest.json site/index.html
+          # sem Jekyll; copia tambem em docs/ para funcionar com o Pages em "gh-pages / (root)" ou "gh-pages / docs"
+          touch site/.nojekyll
+          mkdir -p "$RUNNER_TEMP/site" && cp -r site/. "$RUNNER_TEMP/site/"
+          mkdir -p site/docs && cp -r "$RUNNER_TEMP/site/." site/docs/
+          rm -f site/docs/firmware/CalcESP32S3-completo.bin
 
       - name: Binarios para download
         uses: actions/upload-artifact@v4
