@@ -5,7 +5,9 @@
 //
 //  Placa: "ESP32S3 Dev Module"  |  USB CDC On Boot: Enabled
 //  Serial: 115200  - comandos: L=mapear teclas  P=relatorio  R=monitor
-//                               T=teste display  H=ajuda
+//                               T=teste display  H=ajuda  AJUDA=config IA/Wi-Fi
+//
+//  Modo oculto: digite o codigo secreto (padrao 1.2.3) e aperte "=".
 // =====================================================================
 #include <Arduino.h>
 #include <Preferences.h>
@@ -19,6 +21,9 @@
 #include "calc.h"
 #include "font5x7.h"
 #include "console.h"
+#include "config_store.h"
+#include "ai.h"
+#include "apps.h"
 
 DualSerial Con;   // console nas duas portas USB
 
@@ -129,8 +134,18 @@ static void loadHist(int i) {
 }
 
 // avalia a expressao; retorna true se OK
+static bool isSecretCode() {
+  if (len == 0 || len != (int)cfg::c.code.length()) return false;
+  for (int i = 0; i < len; i++) {
+    char c = buf[i] == T_DOT ? '.' : (buf[i] <= T_D9 ? '0' + buf[i] : 0);
+    if (c != cfg::c.code[i]) return false;
+  }
+  return true;
+}
+
 static bool evaluate() {
   if (len == 0) return false;
+  if (isSecretCode()) { clearEntry(); apps::open(&st); return false; }
   EvalResult r = calcEval(buf, len, st);
   if (r.err != E_OK) { lastErr = r.err; errPos = r.errPos; view = VW_ERROR; return false; }
   st.ans = r.v; result = r.v; resFmt = RF_DEC; resLabel[0] = 0;
@@ -391,6 +406,12 @@ static void handleAlpha(KeyId k) {
 static void handleKey(KeyId k) {
   lastActivity = millis();
   dirty = true;
+  if (apps::active()) {
+    apps::Action a = apps::onKey(k);
+    if (a == apps::A_POWEROFF) { clearEntry(); powerOff(); }
+    else if (a == apps::A_EXIT) { clearEntry(); fShift = fAlpha = false; }
+    return;
+  }
   if (k == K_ON) { menu = M_NONE; fShift = fAlpha = false; clearEntry(); return; }
   if (menu != M_NONE) { handleMenu(k); return; }
   if (k == K_SHIFT) { fShift = !fShift; fAlpha = false; return; }
@@ -531,18 +552,53 @@ static void render() {
 // =====================================================================
 //  Serial
 // =====================================================================
+static String   lineBuf;
+static uint32_t lineT = 0, testSeq = 0;
+static bool     testPending = false;
+
+static void runLine(String line) {
+  line.trim();
+  if (!line.length()) return;
+  if (line.length() == 1) {
+    switch (toupper(line[0])) {
+      case 'L': kb::learn(); waitAllReleased(); dirty = true; return;
+      case 'P': kb::printReport(Con); return;
+      case 'R': kb::rawMonitor(Con); return;
+      case 'T': lcd::testPattern(); delay(3000); dirty = true; return;
+      case 'H': case '?':
+        Con.println(F("L=mapear teclas  P=relatorio do mapa  R=monitor de pares  T=teste do display"));
+        cfg::printHelp(Con);
+        return;
+    }
+  }
+  String up = line; up.toUpperCase();
+  if (up == "TESTE" || up == "TEST") {
+    if (ai::busy()) { Con.println(F("A IA esta ocupada, tente daqui a pouco.")); return; }
+    testSeq = ai::seq();
+    if (ai::start("Responda apenas: OK, estou funcionando.", false)) {
+      testPending = true;
+      Con.println(F("Testando Wi-Fi e IA..."));
+    } else Con.printf("Falhou: %s\n", ai::error().c_str());
+    return;
+  }
+  if (!cfg::handleCommand(line, Con)) Con.println(F("Comando desconhecido. Envie AJUDA para ver a lista."));
+}
+
 static void serialCommands() {
-  if (!Con.available()) return;
-  char c = toupper(Con.read());
-  switch (c) {
-    case 'L': kb::learn(); waitAllReleased(); dirty = true; break;
-    case 'P': kb::printReport(Con); break;
-    case 'R': kb::rawMonitor(Con); break;
-    case 'T': lcd::testPattern(); delay(3000); dirty = true; break;
-    case 'H': case '?':
-      Con.println(F("L=mapear teclas  P=relatorio do mapa  R=monitor de pares  T=teste do display"));
-      break;
-    default: break;
+  while (Con.available()) {
+    char c = Con.read();
+    lineT = millis();
+    if (c == '\n' || c == '\r') { String l = lineBuf; lineBuf = ""; runLine(l); }
+    else if (lineBuf.length() < 400) lineBuf += c;
+  }
+  // linha sem Enter (ex.: botoes L/P/R/T da pagina): executa apos 300 ms
+  if (lineBuf.length() && millis() - lineT > 300) { String l = lineBuf; lineBuf = ""; runLine(l); }
+
+  if (testPending && ai::seq() != testSeq) {
+    testPending = false;
+    if (ai::state() == ai::DONE) Con.printf("IA OK (%lu ms): %s\n", (unsigned long)ai::elapsedMs(), ai::lastAnswer().c_str());
+    else Con.printf("ERRO: %s\n", ai::error().c_str());
+    if (!apps::active()) ai::wifiOff();
   }
 }
 
@@ -560,6 +616,7 @@ void setup() {
     rtcMagic = RTC_MAGIC;
   }
   loadSettings();
+  cfg::load();
   calcRandom = hwRandom;
 
   lcd::begin(contrast);
@@ -583,7 +640,7 @@ void setup() {
   waitAllReleased();
   lastActivity = millis();
   dirty = true;
-  Con.println(F("CalcESP32S3 pronta. H = ajuda"));
+  Con.println(F("CalcESP32S3 pronta. H = ajuda (teclado), AJUDA = config de IA/Wi-Fi"));
 }
 
 void loop() {
@@ -604,8 +661,19 @@ void loop() {
 
   serialCommands();
 
-  if (now - tBlink >= 225) { tBlink = now; if (view == VW_EDIT && menu == M_NONE) dirty = true; }
-  if (dirty) { dirty = false; render(); }
+  if (apps::active()) {
+    apps::tick();
+    if (!apps::active()) dirty = true;              // saiu do modo oculto
+    else if (apps::needsRender()) apps::render();
+  } else apps::tick();
+  if (!apps::active()) {
+    if (now - tBlink >= 225) { tBlink = now; if (view == VW_EDIT && menu == M_NONE) dirty = true; }
+    if (dirty) { dirty = false; render(); }
+  }
 
-  if (millis() - lastActivity > (uint32_t)AUTO_OFF_MIN * 60000UL) powerOff();
+  if (!apps::busy() && !testPending && millis() - lastActivity > (uint32_t)AUTO_OFF_MIN * 60000UL) {
+    if (apps::active()) apps::onKey(K_ON);          // fecha o modo oculto antes de desligar
+    clearEntry();
+    powerOff();
+  }
 }

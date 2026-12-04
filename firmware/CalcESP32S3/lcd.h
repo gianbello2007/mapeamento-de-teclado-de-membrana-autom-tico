@@ -17,5 +17,8 @@ namespace lcd {
   int  drawChar(int x, int y, uint8_t c, int sx = 1, int sy = 1);
   int  drawText(int x, int y, const char* s, int sx = 1, int sy = 1);
   int  textWidth(const char* s, int sx = 1);
+  // fonte pequena 3x5 (avanco 4 px, linha de 6 px): 32 colunas x 5 linhas
+  int  drawSmallChar(int x, int y, uint8_t c);
+  int  drawSmall(int x, int y, const char* s, int maxChars = 999);
   void testPattern();
 }

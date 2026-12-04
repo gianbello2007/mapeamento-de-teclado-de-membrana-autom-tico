@@ -48,12 +48,19 @@
      background: var(--card); color: var(--fg); padding: 0 6px; }
   #status { font-size: .9rem; color: var(--muted); }
   .ver { font-size: .85rem; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; margin: 10px 0; }
+  .grid label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; color: var(--muted); }
+  .grid input, .grid select { font: inherit; font-size: .95rem; padding: 7px 9px; border-radius: 8px;
+     border: 1px solid var(--line); background: var(--card); color: var(--fg); min-width: 0; }
+  .keys { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <h1>CalcESP32S3</h1>
-  <p class="sub">Teclado de membrana de calculadora (AL82MS / fx-82MS) com mapeamento automático, display JLX12832G e ESP32-S3.
+  <p class="sub">Teclado de membrana de calculadora (AL82MS / fx-82MS) com mapeamento automático, display JLX12832G e ESP32-S3,
+     com modo oculto de apps de matemática e chat com IA.
      <span class="ver">Firmware __VERSION__</span></p>
 
   <section class="card">
@@ -65,7 +72,7 @@
     </esp-web-install-button>
     <p class="muted">Se a placa não aparecer: segure <kbd>BOOT</kbd>, aperte e solte <kbd>RST</kbd>, solte <kbd>BOOT</kbd> e tente de novo.
        Depois de gravar, aperte <kbd>RST</kbd>.</p>
-    <div class="warn">Na primeira gravação, marque <b>apagar o dispositivo</b>. Em <b>atualizações</b>, deixe desmarcado: assim o mapa do teclado salvo na flash é preservado.</div>
+    <div class="warn">Na primeira gravação, marque <b>apagar o dispositivo</b>. Em <b>atualizações</b>, deixe desmarcado: assim o mapa do teclado, o Wi-Fi e a chave da IA salvos na flash são preservados.</div>
   </section>
 
   <section class="card">
@@ -98,7 +105,56 @@
   </section>
 
   <section class="card">
-    <h2><span class="step">3</span>Ligações</h2>
+    <h2><span class="step">3</span>Configurar Wi-Fi e IA (modo oculto)</h2>
+    <p>Com a serial conectada (passo 2), preencha e clique em <b>Enviar para a calculadora</b>. Os dados vão só pelo cabo USB para a flash do ESP32. A página não guarda nem envia nada para a internet.</p>
+    <form id="cfgform" autocomplete="off">
+      <div class="grid">
+        <label>Rede Wi-Fi (2,4 GHz)<input id="c_ssid" placeholder="nome da rede"></label>
+        <label>Senha do Wi-Fi<input id="c_pass" type="password" placeholder="senha"></label>
+        <label>Provedor de IA
+          <select id="c_prov">
+            <option value="claude">Claude (Anthropic)</option>
+            <option value="gemini">Gemini (Google AI Studio)</option>
+            <option value="groq">Groq</option>
+            <option value="openai">OpenAI</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="custom">Outro compatível com OpenAI</option>
+          </select></label>
+        <label>Chave da API<input id="c_key" type="password" placeholder="vazio = manter a atual"></label>
+        <label id="l_url" hidden>URL base (https://…/v1)<input id="c_url" placeholder="https://api.exemplo.com/v1"></label>
+        <label>Modelo (opcional)<input id="c_model" placeholder="padrão do provedor"></label>
+        <label>Código secreto<input id="c_code" placeholder="1.2.3" inputmode="decimal"></label>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="cfgsend" disabled>Enviar para a calculadora</button>
+        <button class="btn" type="button" data-line="TESTE" disabled>Testar IA</button>
+        <button class="btn" type="button" data-line="STATUS" disabled>Ver configuração</button>
+        <button class="btn" type="button" data-line="AJUDA" disabled>Comandos</button>
+      </div>
+    </form>
+    <p class="muted">Onde conseguir a chave: Claude em <code>console.anthropic.com</code> (pago por uso), Gemini em <code>aistudio.google.com</code>,
+       Groq em <code>console.groq.com</code>. Campos vazios não mudam nada no aparelho.</p>
+    <h2 style="margin-top:18px">Como usar</h2>
+    <ul>
+      <li>Na calculadora, digite o código (padrão <kbd>1</kbd><kbd>.</kbd><kbd>2</kbd><kbd>.</kbd><kbd>3</kbd>) e aperte <kbd>=</kbd>. Abre o menu <b>Chat com IA · Cálculo · Equações · Geometria analítica · Configurações</b>.</li>
+      <li><kbd>ON</kbd> volta para a calculadora normal, de qualquer tela. <kbd>AC</kbd> volta uma tela (num campo preenchido, primeiro limpa o campo).</li>
+      <li>No resultado de qualquer app, <kbd>Ans</kbd> manda a conta para a IA explicar passo a passo.</li>
+      <li>Para digitar <b>x</b> nas funções f(x): <kbd>ALPHA</kbd> e depois <kbd>)</kbd>.</li>
+    </ul>
+    <p><b>Letras no chat</b>: cada tecla de função vira uma letra, fileira por fileira:</p>
+    <div class="tbl keys"><table>
+      <tr><td>x⁻¹ a</td><td>nCr b</td><td>Pol c</td><td>x³ d</td><td></td><td></td></tr>
+      <tr><td>ab/c e</td><td>√ f</td><td>x² g</td><td>^ h</td><td>log i</td><td>ln j</td></tr>
+      <tr><td>(−) k</td><td>°'" l</td><td>hyp m</td><td>sin n</td><td>cos o</td><td>tan p</td></tr>
+      <tr><td>RCL q</td><td>ENG r</td><td>( s</td><td>) t</td><td>, u</td><td>M+ v</td></tr>
+      <tr><td>× w</td><td>÷ x</td><td>+ y</td><td>− z</td><td>Ans espaço</td><td>EXP vírgula</td></tr>
+    </table></div>
+    <p class="muted"><kbd>SHIFT</kbd> = maiúscula (duas vezes fixa). <kbd>ALPHA</kbd> = símbolos (<code>1!</code> <code>2?</code> <code>3"</code> <code>RCL =</code> <code>ENG %</code>…). <kbd>MODE</kbd> no editor mostra o mapa. <kbd>=</kbd> envia.</p>
+    <div class="warn">Usar em provas e avaliações é proibido. A IA também pode errar: confira os resultados.</div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">4</span>Ligações</h2>
     <p class="muted">Vias numeradas olhando o <b>verso</b> da membrana (texto “AL82MS-B-2R” legível, fita para cima), da esquerda para a direita.</p>
     <div class="tbl"><table>
       <tr><th>Via</th><th>V1</th><th>V2</th><th>V3</th><th>V4</th><th>V5</th><th>V6</th><th>V7</th><th>V8</th><th>V9</th><th>V10</th></tr>
@@ -141,6 +197,7 @@
     btnConnect.textContent = on ? 'Desconectar' : 'Conectar serial';
     cmdBtns.forEach(b => b.disabled = !on);
     cmdInput.disabled = sendBtn.disabled = !on;
+    document.querySelectorAll('#cfgsend, button[data-line]').forEach(b => b.disabled = !on);
     if (on) cmdInput.focus();
     status.textContent = on ? 'Conectado (115200).' : 'Desconectado.';
   };
@@ -186,6 +243,43 @@
     catch (e) { status.textContent = 'Falha ao enviar: ' + e.message; }
   }
   cmdBtns.forEach(b => b.addEventListener('click', () => send(b.dataset.cmd + eol())));
+
+  // ---- configuracao do modo oculto ----
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  async function sendLines(lines) {
+    for (const l of lines) { await send(l + '\n'); await sleep(350); }
+  }
+  $('c_prov').addEventListener('change', () => { $('l_url').hidden = $('c_prov').value !== 'custom'; });
+  document.querySelectorAll('button[data-line]').forEach(b => b.addEventListener('click', () => sendLines([b.dataset.line])));
+  $('cfgform').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const L = [];
+    const ssid = $('c_ssid').value.trim(), pass = $('c_pass').value;
+    if (ssid) L.push('WIFI ' + ssid + ';' + pass);
+    const prov = $('c_prov').value, key = $('c_key').value.trim(), model = $('c_model').value.trim();
+    if (key) {
+      if (prov === 'custom') {
+        const url = $('c_url').value.trim();
+        if (!url || !model) { status.textContent = 'Para "Outro", preencha a URL base e o modelo.'; return; }
+        L.push('IA custom ' + url + ' ' + model + ' ' + key);
+      } else {
+        L.push('IA ' + prov + ' ' + key);
+        if (model) L.push('MODELO ' + model);
+      }
+    } else if (model) L.push('MODELO ' + model);
+    const code = $('c_code').value.trim();
+    if (code) {
+      if (!/^[0-9.]{3,20}$/.test(code)) { status.textContent = 'Código: use de 3 a 20 dígitos e pontos.'; return; }
+      L.push('CODIGO ' + code);
+    }
+    if (!L.length) { status.textContent = 'Nada para enviar.'; return; }
+    L.push('STATUS');
+    await sendLines(L);
+    $('c_pass').value = ''; $('c_key').value = '';
+    status.textContent = 'Configuração enviada. Use "Testar IA" para conferir.';
+  });
+
   document.getElementById('sendform').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const t = cmdInput.value;

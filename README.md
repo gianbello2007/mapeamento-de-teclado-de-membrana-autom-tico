@@ -2,6 +2,8 @@
 
 Teclado de membrana de calculadora (AL82MS-B-2R, clone fx-82MS) ligado direto nos GPIOs de um **ESP32-S3**, com display **JLX12832G-509** (ST7567, 128x32), funcionando como calculadora científica. O firmware descobre sozinho qual par de trilhas cada tecla fecha.
 
+Com um **código secreto**, a calculadora abre um modo oculto: **chat com IA** pelo Wi-Fi do ESP32-S3 (Claude, Gemini, Groq, OpenAI…), com digitação de letras pelo próprio teclado, e apps de **cálculo, equações e geometria analítica** (veja a [seção 6](#6-modo-oculto-apps-de-matemática-e-chat-com-ia)).
+
 ## ⚡ Web Flasher
 **https://gianbello2007.github.io/mapeamento-de-teclado-de-membrana-autom-tico/**
 
@@ -68,8 +70,8 @@ Em algumas DevKitC-1 o LED RGB fica no GPIO 48 ou no 38. Se ele piscar, troque `
 **Pelo navegador:** use o [Web Flasher](https://gianbello2007.github.io/mapeamento-de-teclado-de-membrana-autom-tico/).
 
 **Pela Arduino IDE:**
-1. Use a Arduino IDE com o core **esp32 da Espressif** (2.x ou 3.x). Não precisa de bibliotecas extras.
-2. Placa: **ESP32S3 Dev Module**. Ative **USB CDC On Boot: Enabled**.
+1. Use a Arduino IDE com o core **esp32 da Espressif** 3.x e instale a biblioteca **ArduinoJson** (v7) pelo gerenciador de bibliotecas.
+2. Placa: **ESP32S3 Dev Module**. Ative **USB CDC On Boot: Enabled** e use **Partition Scheme: Huge APP (3MB No OTA)**. O Wi-Fi + HTTPS não cabe na partição padrão.
 3. Abra `firmware/CalcESP32S3/CalcESP32S3.ino`, grave e abra o Monitor Serial em **115200**.
 
 ## 4. Mapeamento das teclas (2 minutos, uma vez só)
@@ -114,7 +116,76 @@ Mais detalhes do funcionamento:
 - **SHIFT AC = OFF** coloca o ESP32 em deep sleep e a tecla **ON** acorda. As variáveis e o Ans são mantidos. A calculadora também desliga sozinha após 10 min sem uso.
 - O **modo estatístico (SD: S-SUM, S-VAR, DT)** ainda não foi implementado.
 
-## 6. Se o display não aparecer direito
+## 6. Modo oculto: apps de matemática e chat com IA
+
+Por fora, é uma calculadora científica normal. Quando você digita o **código secreto** e aperta `=`, abre um menu de aplicativos:
+
+```
+1 Chat com IA          4 Geometria analitica
+2 Calculo              5 Configuracoes
+3 Equacoes             6 Sair
+```
+
+- O código padrão é **`1.2.3` e depois `=`**. Na calculadora normal isso daria Syntax ERROR, então nunca atrapalha uma conta de verdade. Para trocar, use `CODIGO 4.5.6` na serial ou *Configurações → Código secreto*.
+- **ON** volta para a calculadora de qualquer tela e desliga o Wi-Fi. **AC** volta uma tela; num campo preenchido, o primeiro AC limpa o campo. **SHIFT AC** desliga.
+- As setas ↑↓ escolhem e rolam, ←→ pulam de página e os números 1 a 9 escolhem direto no menu.
+
+### Chat com IA (a função principal)
+- Conversa com memória das últimas 6 perguntas. **MODE** começa uma conversa nova.
+- O texto usa a fonte pequena (31 colunas x 4 linhas). ↑↓ rolam linha a linha e ←→ rolam uma página.
+- Enquanto a IA pensa, aparece "Conectando… / Pensando… Ns" e **AC cancela**. A calculadora não desliga sozinha durante a espera.
+- A IA é instruída a responder curto, em texto simples e com os passos numerados, terminando em `R: resultado`. Acentos, markdown, LaTeX e emojis são convertidos para o que o display consegue mostrar, por exemplo `π`, `√`, `²`, `×` e `°`.
+
+### Como digitar letras
+Cada tecla de função vira uma letra, seguindo a ordem das fileiras do teclado:
+
+| Fileira | Teclas → letras |
+|---|---|
+| 1 | x⁻¹ **a** · nCr **b** · Pol **c** · x³ **d** |
+| 2 | ab/c **e** · √ **f** · x² **g** · ^ **h** · log **i** · ln **j** |
+| 3 | (−) **k** · °'" **l** · hyp **m** · sin **n** · cos **o** · tan **p** |
+| 4 | RCL **q** · ENG **r** · ( **s** · ) **t** · , **u** · M+ **v** |
+| bloco | × **w** · ÷ **x** · + **y** · − **z** · Ans **espaço** · EXP **vírgula** |
+
+- **SHIFT** faz a próxima letra maiúscula. Duas vezes seguidas fixa as maiúsculas.
+- **ALPHA** troca para símbolos. Os números viram `1! 2? 3" 4' 5@ 6# 7< 8> 9& 0_` e RCL vira `=`, ENG `%`, hyp `:`, `,` vira `;`, Ans vira `π`, √ vira `√` e x² vira `²`. sin/cos/tan/log/ln escrevem `sin(` etc.
+- **DEL** apaga, as setas movem o cursor e **=** envia. **AC** sai e guarda o rascunho. **MODE** mostra esse mapa na tela.
+
+### Apps (cálculo numérico, sem internet)
+Os campos aceitam qualquer expressão da calculadora (`π/2`, `√2`, `sin(30)`...). Para usar **x** nas funções, aperte **ALPHA e depois )**. **=** calcula. No resultado, **Ans manda tudo para a IA explicar passo a passo**.
+
+| Menu | Apps |
+|---|---|
+| Cálculo | f(x) e derivadas (f', f'', reta tangente), integral definida (+ área), raízes em [a,b], limite (laterais; `a=1E99` para infinito), máximo e mínimo, tabela de valores |
+| Equações | 2º grau (com raízes complexas, vértice, soma/produto), 3º grau, sistemas 2x2 e 3x3 (SPD/SPI/SI) |
+| Geometria analítica | dois pontos (distância, ponto médio, m, reta, mediatriz), reta por ponto e m, distância ponto-reta, duas retas (interseção, ângulo, paralelas), circunferência por centro e raio, por equação geral, por 3 pontos, reta x circunferência, triângulo (lados, área, ângulos, baricentro) |
+
+Os resultados mostram a forma exata quando ela existe: `0.7071067812 = √2/2`, `= 1/3`, `= 3π/4`. Funções trigonométricas nos apps de cálculo usam **radianos**.
+
+### Configurar Wi-Fi e IA
+O jeito mais fácil é pela seção **3** do [Web Flasher](https://gianbello2007.github.io/mapeamento-de-teclado-de-membrana-autom-tico/), que tem um formulário. Também dá para enviar os comandos pela serial (115200, um por linha):
+
+```
+WIFI MinhaRede;minhasenha
+IA claude sk-ant-...            (Claude / Anthropic: modelo claude-opus-5-5)
+IA gemini AIza...               (Google AI Studio: gemini-2.5-flash)
+IA groq gsk_...                 (Groq: llama-3.3-70b-versatile)
+IA openai sk-...                (OpenAI: gpt-4o-mini)
+IA openrouter sk-or-...         (OpenRouter)
+IA custom https://servidor/v1 modelo chave   (qualquer API compatível com OpenAI)
+MODELO <id>        ESFORCO low|medium|high (só Claude)
+CODIGO 1.2.3       STATUS      TESTE      ESQUECER      AJUDA
+```
+
+- O Wi-Fi também pode ser escolhido no próprio aparelho, em *Configurações → Wi-Fi*: ele procura as redes e a senha é digitada com as letras. O ESP32 só funciona em redes de **2,4 GHz**.
+- A chave e a senha ficam só na flash do ESP32 (NVS), **nunca no repositório**. `STATUS` mostra a chave mascarada e `ESQUECER` apaga tudo.
+- A conexão é HTTPS com verificação de certificado: a cadeia de certificados raiz fica em `ca_bundle.h`. Se uma rede com proxy bloquear, existe `TLS inseguro` para teste.
+- O Wi-Fi só liga quando você manda uma pergunta e desliga ao sair do modo oculto.
+- **Custo:** a API da Anthropic é paga por uso. Gemini e Groq têm camadas gratuitas, com limites.
+
+> ⚠️ **Usar em provas e avaliações é proibido** e pode dar anulação ou punição. Use para estudar. A IA também erra: confira os resultados.
+
+## 7. Se o display não aparecer direito
 Edite `config.h`:
 - Nada aparece: ajuste o contraste em `LCD_REG_RATIO` (0x20 a 0x27) ou pelo menu MODE → Contraste.
 - A imagem aparece de ponta-cabeça ou espelhada: mude `LCD_FLIP_X` e `LCD_FLIP_Y`.
@@ -123,7 +194,7 @@ Edite `config.h`:
 - O contraste está ruim: troque `LCD_BIAS_CMD` entre 0xA2 e 0xA3.
 
 ## Arquivos
-Os arquivos do firmware ficam em `firmware/CalcESP32S3/`. Também há `webflasher/` (página + manifest do ESP Web Tools), `tests/` (testes do motor de cálculo, rodam no CI) e `docs/fotos/`.
+Os arquivos do firmware ficam em `firmware/CalcESP32S3/`. Também há `webflasher/` (página + manifest do ESP Web Tools), `tests/` (testes do motor de cálculo e dos apps, rodam no CI), `tools/` (geradores da fonte 3x5 e do pacote de certificados) e `docs/fotos/`.
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -133,3 +204,9 @@ Os arquivos do firmware ficam em `firmware/CalcESP32S3/`. Também há `webflashe
 | `lcd.cpp/.h`, `font5x7.h` | driver do ST7567 com framebuffer e fonte com π, √, ², ⁻¹, °, ⌟ |
 | `calc.cpp/.h` | motor matemático (C++ puro, testado no PC) |
 | `keys.h` | lista das 50 teclas |
+| `apps.cpp/.h` | modo oculto: menus, editor de letras, chat, formulários, configuração de Wi-Fi |
+| `mathapps.cpp/.h` | apps de cálculo, equações e geometria analítica (C++ puro, testado no PC) |
+| `ai.cpp/.h` | cliente de IA: Wi-Fi, HTTPS em tarefa separada, Claude e APIs compatíveis com OpenAI |
+| `config_store.cpp/.h` | Wi-Fi, provedor, chave e código secreto na NVS, mais os comandos da serial |
+| `textutil.cpp/.h` | conversão UTF-8 ↔ display (acentos, π, √, markdown) e quebra de linha |
+| `font3x5.h`, `ca_bundle.h` | fonte pequena (32 colunas) e certificados raiz para o HTTPS |

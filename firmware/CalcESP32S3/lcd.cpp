@@ -4,6 +4,7 @@
 #include "config.h"
 #include "lcd.h"
 #include "font5x7.h"
+#include "font3x5.h"
 
 namespace lcd {
 
@@ -126,6 +127,22 @@ int drawChar(int x, int y, uint8_t c, int sx, int sy) {
 
 int drawText(int x, int y, const char* s, int sx, int sy) {
   while (*s) x = drawChar(x, y, (uint8_t)*s++, sx, sy);
+  return x;
+}
+
+int drawSmallChar(int x, int y, uint8_t c) {
+  const uint8_t* g;
+  if (c >= 0x20 && c <= 0x7E) g = FONT3X5[c - 0x20];
+  else if (c >= 0x80 && c < 0x80 + sizeof(FONT3X5_EXTRA) / 3) g = FONT3X5_EXTRA[c - 0x80];
+  else g = FONT3X5['?' - 0x20];
+  for (int col = 0; col < 3; col++)
+    for (int row = 0; row < 5; row++)
+      if (g[col] & (1 << row)) pixel(x + col, y + row, true);
+  return x + 4;
+}
+
+int drawSmall(int x, int y, const char* s, int maxChars) {
+  while (*s && maxChars-- > 0) x = drawSmallChar(x, y, (uint8_t)*s++);
   return x;
 }
 

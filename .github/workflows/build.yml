@@ -14,13 +14,14 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FQBN: "esp32:esp32:esp32s3:CDCOnBoot=cdc"
+  FQBN: "esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=huge_app"
   ESP32_CORE: "3.0.7"
   SKETCH: firmware/CalcESP32S3
+  ARDUINOJSON: "ArduinoJson@7.2.1"
 
 jobs:
   test:
-    name: Testes do motor de calculo
+    name: Testes (motor de calculo e apps)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +29,8 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -I${SKETCH} tests/test_calc.cpp ${SKETCH}/calc.cpp -o test_calc
           ./test_calc
+          g++ -std=c++17 -Wall -Wextra -I${SKETCH} tests/test_mathapps.cpp ${SKETCH}/mathapps.cpp ${SKETCH}/calc.cpp ${SKETCH}/textutil.cpp -o test_mathapps
+          ./test_mathapps
 
   build:
     name: Compila firmware ESP32-S3
@@ -50,16 +53,18 @@ jobs:
           arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index
           arduino-cli core install esp32:esp32@${ESP32_CORE}
+          arduino-cli lib install "${ARDUINOJSON}"
 
       - name: Compila
         run: arduino-cli compile --fqbn "${FQBN}" --output-dir build --warnings default "${SKETCH}"
 
-      - name: Gera binario unico (offset 0x0)
+      - name: Gera binario unico (offset 0x0) e separa as partes
         run: |
           ls -la build
+          BOOT_APP0=$(find ~/.arduino15/packages/esp32/hardware -name boot_app0.bin | head -1)
+          cp "$BOOT_APP0" build/boot_app0.bin
           if [ ! -f build/CalcESP32S3.ino.merged.bin ]; then
             pip install --quiet esptool
-            BOOT_APP0=$(find ~/.arduino15/packages/esp32/hardware -name boot_app0.bin | head -1)
             esptool.py --chip esp32s3 merge_bin -o build/CalcESP32S3.ino.merged.bin \
               --flash_mode keep --flash_freq keep --flash_size keep \
               0x0 build/CalcESP32S3.ino.bootloader.bin \
@@ -72,7 +77,12 @@ jobs:
         run: |
           mkdir -p site/firmware
           cp -r webflasher/* site/
-          cp build/CalcESP32S3.ino.merged.bin site/firmware/CalcESP32S3.bin
+          # partes separadas: gravar so bootloader/particoes/app preserva a NVS (mapa do teclado, Wi-Fi, chave)
+          cp build/CalcESP32S3.ino.bootloader.bin site/firmware/bootloader.bin
+          cp build/CalcESP32S3.ino.partitions.bin site/firmware/partitions.bin
+          cp build/boot_app0.bin site/firmware/boot_app0.bin
+          cp build/CalcESP32S3.ino.bin site/firmware/CalcESP32S3.bin
+          cp build/CalcESP32S3.ino.merged.bin site/firmware/CalcESP32S3-completo.bin
           VER="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
           sed -i "s/__VERSION__/${VER}/g" site/manifest.json site/index.html
 
