@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora improvisada · Web Flasher</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.1.0/dist/web/install-button.js?module"></script>
+<style>
+  :root {
+    --bg: #f6f7f4; --card: #ffffff; --fg: #1d2321; --muted: #5c6662; --line: #dde2dc;
+    --accent: #8a1538; --accent-fg: #fff; --lcd: #b9c7a4; --lcd-fg: #1c2a1a; --code: #eef1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121614; --card: #1b201e; --fg: #e6ebe7; --muted: #9aa5a0; --line: #2c3431;
+            --accent: #d2466f; --accent-fg: #fff; --lcd: #3d4a35; --lcd-fg: #dfe9cf; --code: #232a27; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.8rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+  .step { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+          background: var(--accent); color: var(--accent-fg); font-size: .85rem; font-weight: 700; margin-right: 8px; }
+  ol, ul { padding-left: 20px; margin: 8px 0; }
+  li { margin: 4px 0; }
+  code, kbd { background: var(--code); border-radius: 4px; padding: 1px 5px; font-size: .9em;
+              font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  .warn { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--code); border-radius: 0 8px 8px 0; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+  .tbl { overflow-x: auto; }
+  esp-web-install-button { --esp-tools-button-color: var(--accent); --esp-tools-button-text-color: var(--accent-fg); }
+  button.btn { font: inherit; font-size: .92rem; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+               border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  #term { background: var(--lcd); color: var(--lcd-fg); border-radius: 8px; padding: 12px; height: 340px; overflow: auto;
+          font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; margin: 0; }
+  .sendrow { display: flex; gap: 8px; margin-top: 8px; }
+  .sendrow input[type=text] { flex: 1; min-width: 0; font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+     padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+  .sendrow select { font: inherit; font-size: .9rem; border-radius: 8px; border: 1px solid var(--line);
+     background: var(--card); color: var(--fg); padding: 0 6px; }
+  #status { font-size: .9rem; color: var(--muted); }
+  .ver { font-size: .85rem; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; margin: 10px 0; }
+  .grid label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; color: var(--muted); }
+  .grid input, .grid select { font: inherit; font-size: .95rem; padding: 7px 9px; border-radius: 8px;
+     border: 1px solid var(--line); background: var(--card); color: var(--fg); min-width: 0; }
+  .keys { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Calculadora improvisada</h1>
+  <p class="sub">Calculadora científica feita com o teclado de membrana de uma calculadora (AL82MS / fx-82MS) com mapeamento automático, display JLX12832G e ESP32-S3,
+     com modo oculto de apps de matemática e chat com IA.
+     <span class="ver">Firmware 2026.12.04-32e9895</span></p>
+
+  <section class="card">
+    <h2><span class="step">1</span>Gravar o firmware</h2>
+    <p>Use <b>Chrome</b> ou <b>Edge</b> no computador. Conecte o ESP32-S3 pela porta USB e clique:</p>
+    <esp-web-install-button manifest="manifest.json">
+      <span slot="unsupported">Seu navegador não suporta Web Serial. Use Chrome ou Edge no computador.</span>
+      <span slot="not-allowed">A página precisa ser aberta via HTTPS.</span>
+    </esp-web-install-button>
+    <p class="muted">Se a placa não aparecer: segure <kbd>BOOT</kbd>, aperte e solte <kbd>RST</kbd>, solte <kbd>BOOT</kbd> e tente de novo.
+       Depois de gravar, aperte <kbd>RST</kbd>.</p>
+    <div class="warn">Na primeira gravação, marque <b>apagar o dispositivo</b>. Em <b>atualizações</b>, deixe desmarcado: assim o mapa do teclado, o Wi-Fi e a chave da IA salvos na flash são preservados.</div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">2</span>Mapear o teclado e ver o relatório</h2>
+    <p>Na primeira vez o display pede cada tecla (“Aperte: SHIFT”…). Este terminal mostra o relatório completo: tecla → vias/GPIO, matriz linhas × colunas e código C.</p>
+    <div class="row">
+      <button class="btn primary" id="connect">Conectar serial</button>
+      <button class="btn" data-cmd="L" disabled>L · Mapear teclas</button>
+      <button class="btn" data-cmd="P" disabled>P · Relatório</button>
+      <button class="btn" data-cmd="R" disabled>R · Monitor de pares</button>
+      <button class="btn" data-cmd="T" disabled>T · Teste do display</button>
+      <button class="btn" id="copy">Copiar texto</button>
+      <button class="btn" id="save">Salvar .txt</button>
+      <button class="btn" id="clear">Limpar</button>
+    </div>
+    <pre id="term">Clique em “Conectar serial” e escolha a porta do ESP32-S3 (115200).</pre>
+    <form class="sendrow" id="sendform" autocomplete="off">
+      <input type="text" id="cmd" placeholder="Digite um comando (ex.: P) e aperte Enter" disabled>
+      <select id="eol" title="Fim de linha">
+        <option value="\n" selected>LF</option>
+        <option value="\r\n">CR+LF</option>
+        <option value="">nenhum</option>
+      </select>
+      <button class="btn primary" id="sendbtn" disabled>Enviar</button>
+    </form>
+    <p id="status">Desconectado.</p>
+    <p class="muted">Desconecte o terminal antes de usar o botão de gravação (a porta só pode ser usada por um de cada vez).
+       No monitor de pares (<code>R</code>), qualquer outro botão sai do modo.
+       Funciona nas duas portas USB da placa (USB nativa ou “UART/COM”). Se nada aparecer ao conectar, aperte <kbd>RST</kbd> ou envie <code>H</code>.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">3</span>Configurar Wi-Fi e IA (modo oculto)</h2>
+    <p>Com a serial conectada (passo 2), preencha e clique em <b>Enviar para a calculadora</b>. Os dados vão só pelo cabo USB para a flash do ESP32. A página não guarda nem envia nada para a internet.</p>
+    <form id="cfgform" autocomplete="off">
+      <div class="grid">
+        <label>Rede Wi-Fi (2,4 GHz)<input id="c_ssid" placeholder="nome da rede"></label>
+        <label>Senha do Wi-Fi<input id="c_pass" type="password" placeholder="senha"></label>
+        <label>Provedor de IA
+          <select id="c_prov">
+            <option value="claude">Claude (Anthropic)</option>
+            <option value="gemini">Gemini (Google AI Studio)</option>
+            <option value="groq">Groq</option>
+            <option value="openai">OpenAI</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="custom">Outro compatível com OpenAI</option>
+          </select></label>
+        <label>Chave da API<input id="c_key" type="password" placeholder="vazio = manter a atual"></label>
+        <label id="l_url" hidden>URL base (https://…/v1)<input id="c_url" placeholder="https://api.exemplo.com/v1"></label>
+        <label>Modelo (opcional)<input id="c_model" placeholder="padrão do provedor"></label>
+        <label>Código secreto<input id="c_code" placeholder="1.2.3" inputmode="decimal"></label>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="cfgsend" disabled>Enviar para a calculadora</button>
+        <button class="btn" type="button" data-line="TESTE" disabled>Testar IA</button>
+        <button class="btn" type="button" data-line="STATUS" disabled>Ver configuração</button>
+        <button class="btn" type="button" data-line="AJUDA" disabled>Comandos</button>
+      </div>
+    </form>
+    <p class="muted">Onde conseguir a chave: Claude em <code>console.anthropic.com</code> (pago por uso), Gemini em <code>aistudio.google.com</code>,
+       Groq em <code>console.groq.com</code>. Campos vazios não mudam nada no aparelho.</p>
+    <h2 style="margin-top:18px">Como usar</h2>
+    <ul>
+      <li>Na calculadora, digite o código (padrão <kbd>1</kbd><kbd>.</kbd><kbd>2</kbd><kbd>.</kbd><kbd>3</kbd>) e aperte <kbd>=</kbd>. Abre o menu <b>Chat com IA · Cálculo · Equações · Geometria analítica · Configurações</b>.</li>
+      <li><kbd>ON</kbd> volta para a calculadora normal, de qualquer tela. <kbd>AC</kbd> volta uma tela (num campo preenchido, primeiro limpa o campo).</li>
+      <li>No resultado de qualquer app, <kbd>Ans</kbd> manda a conta para a IA explicar passo a passo.</li>
+      <li>Para digitar <b>x</b> nas funções f(x): <kbd>ALPHA</kbd> e depois <kbd>)</kbd>.</li>
+    </ul>
+    <p><b>Letras no chat</b>: cada tecla de função vira uma letra, fileira por fileira:</p>
+    <div class="tbl keys"><table>
+      <tr><td>x⁻¹ a</td><td>nCr b</td><td>Pol c</td><td>x³ d</td><td></td><td></td></tr>
+      <tr><td>ab/c e</td><td>√ f</td><td>x² g</td><td>^ h</td><td>log i</td><td>ln j</td></tr>
+      <tr><td>(−) k</td><td>°'" l</td><td>hyp m</td><td>sin n</td><td>cos o</td><td>tan p</td></tr>
+      <tr><td>RCL q</td><td>ENG r</td><td>( s</td><td>) t</td><td>, u</td><td>M+ v</td></tr>
+      <tr><td>× w</td><td>÷ x</td><td>+ y</td><td>− z</td><td>Ans espaço</td><td>EXP vírgula</td></tr>
+    </table></div>
+    <p class="muted"><kbd>SHIFT</kbd> = maiúscula (duas vezes fixa). <kbd>ALPHA</kbd> = símbolos (<code>1!</code> <code>2?</code> <code>3"</code> <code>RCL =</code> <code>ENG %</code>…). <kbd>MODE</kbd> no editor mostra o mapa. <kbd>=</kbd> envia.</p>
+    <div class="warn">Usar em provas e avaliações é proibido. A IA também pode errar: confira os resultados.</div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">4</span>Ligações</h2>
+    <p class="muted">Vias numeradas olhando o <b>verso</b> da membrana (texto “AL82MS-B-2R” legível, fita para cima), da esquerda para a direita.</p>
+    <div class="tbl"><table>
+      <tr><th>Via</th><th>V1</th><th>V2</th><th>V3</th><th>V4</th><th>V5</th><th>V6</th><th>V7</th><th>V8</th><th>V9</th><th>V10</th></tr>
+      <tr><td>GPIO</td><td>1</td><td>2</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td></tr>
+      <tr><th>Via</th><th>V11</th><th>V12</th><th>V13</th><th>V14</th><th>V15</th><th>V16</th><th>V17</th><th>V18</th><th>V19</th><th></th></tr>
+      <tr><td>GPIO</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>21</td><td>47</td><td></td></tr>
+    </table></div>
+    <div class="tbl" style="margin-top:14px"><table>
+      <tr><th>Display JLX12832G</th><th>Ligar em</th></tr>
+      <tr><td>1 ROM-IN · 2 ROM-OUT · 3 ROM-SCK</td><td>sem ligação</td></tr>
+      <tr><td>4 ROM-CS</td><td>3V3</td></tr>
+      <tr><td>5 LEDA</td><td>100 Ω → GPIO 48</td></tr>
+      <tr><td>6 VSS · 7 VDD</td><td>GND · 3V3</td></tr>
+      <tr><td>8 SCK · 9 SDA</td><td>GPIO 39 · GPIO 40</td></tr>
+      <tr><td>10 RS · 11 RST · 12 CS</td><td>GPIO 41 · GPIO 42 · GPIO 38</td></tr>
+    </table></div>
+    <div class="warn">A fita da membrana é colada a quente: solde os fios nas ilhas da placa original e corte as trilhas que vão para o chip da calculadora.</div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const term = document.getElementById('term');
+  const status = document.getElementById('status');
+  const btnConnect = document.getElementById('connect');
+  const cmdBtns = [...document.querySelectorAll('button[data-cmd]')];
+  const cmdInput = document.getElementById('cmd');
+  const sendBtn = document.getElementById('sendbtn');
+  const eolSel = document.getElementById('eol');
+  const hist = []; let histPos = 0;
+  let port = null, reader = null, writer = null, keepReading = false;
+
+  const append = (txt) => {
+    const atBottom = term.scrollTop + term.clientHeight >= term.scrollHeight - 8;
+    term.textContent += txt;
+    if (term.textContent.length > 200000) term.textContent = term.textContent.slice(-150000);
+    if (atBottom) term.scrollTop = term.scrollHeight;
+  };
+  const setConnected = (on) => {
+    btnConnect.textContent = on ? 'Desconectar' : 'Conectar serial';
+    cmdBtns.forEach(b => b.disabled = !on);
+    cmdInput.disabled = sendBtn.disabled = !on;
+    document.querySelectorAll('#cfgsend, button[data-line]').forEach(b => b.disabled = !on);
+    if (on) cmdInput.focus();
+    status.textContent = on ? 'Conectado (115200).' : 'Desconectado.';
+  };
+
+  async function connect() {
+    if (!('serial' in navigator)) { status.textContent = 'Web Serial indisponível: use Chrome ou Edge no computador.'; return; }
+    try {
+      port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+    } catch (e) { status.textContent = 'Não conectou: ' + e.message; port = null; return; }
+    term.textContent = '';
+    writer = port.writable.getWriter();
+    setConnected(true);
+    keepReading = true;
+    const dec = new TextDecoder();
+    while (port && port.readable && keepReading) {
+      reader = port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) append(dec.decode(value, { stream: true }));
+        }
+      } catch (e) { append('\n[erro de leitura: ' + e.message + ']\n'); }
+      finally { reader.releaseLock(); }
+    }
+  }
+
+  async function disconnect() {
+    keepReading = false;
+    try { if (reader) await reader.cancel(); } catch (e) {}
+    try { if (writer) { writer.releaseLock(); writer = null; } } catch (e) {}
+    try { if (port) await port.close(); } catch (e) {}
+    port = null;
+    setConnected(false);
+  }
+
+  btnConnect.addEventListener('click', () => port ? disconnect() : connect());
+  const eol = () => eolSel.value.replace(/\\r/g, '\r').replace(/\\n/g, '\n');
+  async function send(text) {
+    if (!writer) { status.textContent = 'Conecte a serial primeiro.'; return; }
+    try { await writer.write(new TextEncoder().encode(text)); }
+    catch (e) { status.textContent = 'Falha ao enviar: ' + e.message; }
+  }
+  cmdBtns.forEach(b => b.addEventListener('click', () => send(b.dataset.cmd + eol())));
+
+  // ---- configuracao do modo oculto ----
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  async function sendLines(lines) {
+    for (const l of lines) { await send(l + '\n'); await sleep(350); }
+  }
+  $('c_prov').addEventListener('change', () => { $('l_url').hidden = $('c_prov').value !== 'custom'; });
+  document.querySelectorAll('button[data-line]').forEach(b => b.addEventListener('click', () => sendLines([b.dataset.line])));
+  $('cfgform').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const L = [];
+    const ssid = $('c_ssid').value.trim(), pass = $('c_pass').value;
+    if (ssid) L.push('WIFI ' + ssid + ';' + pass);
+    const prov = $('c_prov').value, key = $('c_key').value.trim(), model = $('c_model').value.trim();
+    if (key) {
+      if (prov === 'custom') {
+        const url = $('c_url').value.trim();
+        if (!url || !model) { status.textContent = 'Para "Outro", preencha a URL base e o modelo.'; return; }
+        L.push('IA custom ' + url + ' ' + model + ' ' + key);
+      } else {
+        L.push('IA ' + prov + ' ' + key);
+        if (model) L.push('MODELO ' + model);
+      }
+    } else if (model) L.push('MODELO ' + model);
+    const code = $('c_code').value.trim();
+    if (code) {
+      if (!/^[0-9.]{3,20}$/.test(code)) { status.textContent = 'Código: use de 3 a 20 dígitos e pontos.'; return; }
+      L.push('CODIGO ' + code);
+    }
+    if (!L.length) { status.textContent = 'Nada para enviar.'; return; }
+    L.push('STATUS');
+    await sendLines(L);
+    $('c_pass').value = ''; $('c_key').value = '';
+    status.textContent = 'Configuração enviada. Use "Testar IA" para conferir.';
+  });
+
+  document.getElementById('sendform').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const t = cmdInput.value;
+    if (t) { hist.push(t); histPos = hist.length; }
+    send(t + eol());
+    cmdInput.value = '';
+  });
+  cmdInput.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowUp' && histPos > 0) { cmdInput.value = hist[--histPos]; ev.preventDefault(); }
+    else if (ev.key === 'ArrowDown') { histPos = Math.min(hist.length, histPos + 1); cmdInput.value = hist[histPos] || ''; ev.preventDefault(); }
+  });
+  term.addEventListener('click', () => { if (!cmdInput.disabled && !window.getSelection().toString()) cmdInput.focus(); });
+  document.getElementById('save').addEventListener('click', () => {
+    const blob = new Blob([term.textContent], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'mapa-teclado-' + new Date().toISOString().slice(0, 10) + '.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  document.getElementById('clear').addEventListener('click', () => { term.textContent = ''; });
+  document.getElementById('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(term.textContent); status.textContent = 'Texto copiado.'; }
+    catch (e) { status.textContent = 'Não foi possível copiar: ' + e.message; }
+  });
+})();
+</script>
+</body>
+</html>
