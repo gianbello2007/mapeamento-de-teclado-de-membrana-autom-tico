@@ -6,6 +6,7 @@
 #include "soc/gpio_reg.h"
 #include "config.h"
 #include "keypad.h"
+#include "console.h"
 #include "lcd.h"
 
 namespace kb {
@@ -109,7 +110,7 @@ KeyId poll() {
       raw = INVALID;
       if (pr[0] != lastUnknown) {
         lastUnknown = pr[0];
-        Serial.printf("[kb] par nao mapeado: V%02d(GPIO%d) + V%02d(GPIO%d)\n",
+        Con.printf("[kb] par nao mapeado: V%02d(GPIO%d) + V%02d(GPIO%d)\n",
                       pa(pr[0]) + 1, KB_PINS[pa(pr[0])], pb(pr[0]) + 1, KB_PINS[pb(pr[0])]);
       }
     }
@@ -162,9 +163,9 @@ static void waitRelease(uint32_t ms = 60) {
 
 void learn() {
   pinMode(BTN_BOOT, INPUT_PULLUP);
-  Serial.println();
-  Serial.println(F("================ MAPEAMENTO DAS TECLAS ================"));
-  Serial.println(F("Aperte cada tecla pedida no display. BOOT = pular tecla."));
+  Con.println();
+  Con.println(F("================ MAPEAMENTO DAS TECLAS ================"));
+  Con.println(F("Aperte cada tecla pedida no display. BOOT = pular tecla."));
 
   screen("MAPEAMENTO TECLAS", "Solte tudo...", "", "");
   while (bootPressed()) delay(10);
@@ -176,9 +177,9 @@ void learn() {
   int n = scanPairs(pr, 32, true);
   for (int i = 0; i < n && i < 32; i++) excluded |= 1UL << pb(pr[i]);
   if (n) {
-    Serial.printf("Atencao: %d par(es) em curto sem tecla apertada:\n", n);
+    Con.printf("Atencao: %d par(es) em curto sem tecla apertada:\n", n);
     for (int i = 0; i < n && i < 32; i++)
-      Serial.printf("  V%02d <-> V%02d (V%02d sera ignorada)\n", pa(pr[i]) + 1, pb(pr[i]) + 1, pb(pr[i]) + 1);
+      Con.printf("  V%02d <-> V%02d (V%02d sera ignorada)\n", pa(pr[i]) + 1, pb(pr[i]) + 1, pb(pr[i]) + 1);
   }
 
   // 2) uma tecla por vez
@@ -193,7 +194,7 @@ void learn() {
     while (true) {
       if (bootPressed()) {                        // pular
         delay(30); while (bootPressed()) delay(10);
-        Serial.printf("%-14s -> (pulada)\n", KEY_NAMES[k]);
+        Con.printf("%-14s -> (pulada)\n", KEY_NAMES[k]);
         break;
       }
       n = scanPairs(pr, 4);
@@ -205,12 +206,12 @@ void learn() {
           if (dup >= 0) {
             char l3[24]; snprintf(l3, sizeof l3, "= %s", KEY_NAMES[dup]);
             screen("Par ja usado por", l3, "Solte e tente", "outra vez");
-            Serial.printf("  (par V%02d+V%02d ja e de %s)\n", pa(cand) + 1, pb(cand) + 1, KEY_NAMES[dup]);
+            Con.printf("  (par V%02d+V%02d ja e de %s)\n", pa(cand) + 1, pb(cand) + 1, KEY_NAMES[dup]);
             waitRelease(); screen(l1, "Aperte a tecla:", l2, "BOOT = pular");
             cand = NOPAIR; cnt = 0; continue;
           }
           keyMap[k] = cand;
-          Serial.printf("%-14s -> V%02d (GPIO%2d)  +  V%02d (GPIO%2d)\n", KEY_NAMES[k],
+          Con.printf("%-14s -> V%02d (GPIO%2d)  +  V%02d (GPIO%2d)\n", KEY_NAMES[k],
                         pa(cand) + 1, KB_PINS[pa(cand)], pb(cand) + 1, KB_PINS[pb(cand)]);
           char l3[24]; snprintf(l3, sizeof l3, "V%02d + V%02d  OK", pa(cand) + 1, pb(cand) + 1);
           screen(l1, l2, l3, "Solte...");
@@ -228,7 +229,7 @@ void learn() {
   }
   saveMap();
   screen("MAPA SALVO!", "Relatorio completo", "na Serial (115200)", "");
-  printReport(Serial);
+  printReport(Con);
   delay(1500);
 }
 
@@ -315,7 +316,10 @@ void printReport(Stream& s) {
 void rawMonitor(Stream& s) {
   s.println(F("Monitor de pares (envie qualquer caractere para sair)"));
   uint16_t last[8]; int lastN = -1;
-  while (!s.available()) {
+  delay(50);                                     // descarta o Enter que veio junto do 'R'
+  while (s.available() && isspace(s.peek())) s.read();
+  while (true) {
+    if (s.available()) { int c = s.read(); if (c >= 0 && !isspace(c)) break; continue; }
     uint16_t pr[8];
     int n = scanPairs(pr, 8, true);
     if (n != lastN || (n > 0 && memcmp(pr, last, sizeof(uint16_t) * (n > 8 ? 8 : n)))) {
@@ -327,7 +331,9 @@ void rawMonitor(Stream& s) {
     }
     delay(20);
   }
+  delay(20);
   while (s.available()) s.read();
+  s.println(F("Monitor encerrado."));
 }
 
 } // namespace kb

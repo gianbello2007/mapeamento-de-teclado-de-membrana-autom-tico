@@ -18,6 +18,9 @@
 #include "keypad.h"
 #include "calc.h"
 #include "font5x7.h"
+#include "console.h"
+
+DualSerial Con;   // console nas duas portas USB
 
 #define MAXTOK  99
 #define HIST_N  12
@@ -185,8 +188,8 @@ static void powerOff() {
   waitAllReleased();
   int a = -1, b = BTN_BOOT;
   if (!kb::keyPins(K_ON, a, b)) { a = -1; b = BTN_BOOT; }
-  Serial.printf("OFF. Acorda com ON (GPIO%d<->GPIO%d)\n", a, b);
-  Serial.flush();
+  Con.printf("OFF. Acorda com ON (GPIO%d<->GPIO%d)\n", a, b);
+  Con.flush();
   bool rtcOk = rtc_gpio_is_valid_gpio((gpio_num_t)b) && (a < 0 || rtc_gpio_is_valid_gpio((gpio_num_t)a));
   if (rtcOk) {
     if (a >= 0) {
@@ -247,7 +250,7 @@ static void handleMenu(KeyId k) {
       if (k == K_MODE) menu = M_ANG;
       else if (d == 1) menu = M_CONTRAST;
       else if (d == 2) { menu = M_NONE; kb::learn(); waitAllReleased(); }
-      else if (d == 3) { kb::printReport(Serial); menu = M_NONE; }
+      else if (d == 3) { kb::printReport(Con); menu = M_NONE; }
       break;
     case M_CONTRAST:
       if (k == K_LEFT && contrast > 0) contrast--;
@@ -529,15 +532,15 @@ static void render() {
 //  Serial
 // =====================================================================
 static void serialCommands() {
-  if (!Serial.available()) return;
-  char c = toupper(Serial.read());
+  if (!Con.available()) return;
+  char c = toupper(Con.read());
   switch (c) {
     case 'L': kb::learn(); waitAllReleased(); dirty = true; break;
-    case 'P': kb::printReport(Serial); break;
-    case 'R': kb::rawMonitor(Serial); break;
+    case 'P': kb::printReport(Con); break;
+    case 'R': kb::rawMonitor(Con); break;
     case 'T': lcd::testPattern(); delay(3000); dirty = true; break;
     case 'H': case '?':
-      Serial.println(F("L=mapear teclas  P=relatorio do mapa  R=monitor de pares  T=teste do display"));
+      Con.println(F("L=mapear teclas  P=relatorio do mapa  R=monitor de pares  T=teste do display"));
       break;
     default: break;
   }
@@ -547,7 +550,7 @@ static uint32_t hwRandom() { return (uint32_t)random(0x7FFFFFFF); }
 
 // =====================================================================
 void setup() {
-  Serial.begin(115200);
+  Con.begin(115200);
   esp_sleep_wakeup_cause_t wc = esp_sleep_get_wakeup_cause();
   if (wc == ESP_SLEEP_WAKEUP_EXT0) rtc_gpio_deinit(GPIO_NUM_0);
   pinMode(BTN_BOOT, INPUT_PULLUP);
@@ -580,7 +583,7 @@ void setup() {
   waitAllReleased();
   lastActivity = millis();
   dirty = true;
-  Serial.println(F("CalcESP32S3 pronta. H = ajuda"));
+  Con.println(F("CalcESP32S3 pronta. H = ajuda"));
 }
 
 void loop() {

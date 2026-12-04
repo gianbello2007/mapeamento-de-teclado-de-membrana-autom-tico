@@ -41,6 +41,11 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
   #term { background: var(--lcd); color: var(--lcd-fg); border-radius: 8px; padding: 12px; height: 340px; overflow: auto;
           font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; margin: 0; }
+  .sendrow { display: flex; gap: 8px; margin-top: 8px; }
+  .sendrow input[type=text] { flex: 1; min-width: 0; font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+     padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+  .sendrow select { font: inherit; font-size: .9rem; border-radius: 8px; border: 1px solid var(--line);
+     background: var(--card); color: var(--fg); padding: 0 6px; }
   #status { font-size: .9rem; color: var(--muted); }
   .ver { font-size: .85rem; color: var(--muted); }
 </style>
@@ -73,12 +78,23 @@
       <button class="btn" data-cmd="R" disabled>R · Monitor de pares</button>
       <button class="btn" data-cmd="T" disabled>T · Teste do display</button>
       <button class="btn" id="copy">Copiar texto</button>
+      <button class="btn" id="save">Salvar .txt</button>
       <button class="btn" id="clear">Limpar</button>
     </div>
     <pre id="term">Clique em “Conectar serial” e escolha a porta do ESP32-S3 (115200).</pre>
+    <form class="sendrow" id="sendform" autocomplete="off">
+      <input type="text" id="cmd" placeholder="Digite um comando (ex.: P) e aperte Enter" disabled>
+      <select id="eol" title="Fim de linha">
+        <option value="\n" selected>LF</option>
+        <option value="\r\n">CR+LF</option>
+        <option value="">nenhum</option>
+      </select>
+      <button class="btn primary" id="sendbtn" disabled>Enviar</button>
+    </form>
     <p id="status">Desconectado.</p>
     <p class="muted">Desconecte o terminal antes de usar o botão de gravação (a porta só pode ser usada por um de cada vez).
-       No monitor de pares (<code>R</code>), qualquer outro botão sai do modo.</p>
+       No monitor de pares (<code>R</code>), qualquer outro botão sai do modo.
+       Funciona nas duas portas USB da placa (USB nativa ou “UART/COM”). Se nada aparecer ao conectar, aperte <kbd>RST</kbd> ou envie <code>H</code>.</p>
   </section>
 
   <section class="card">
@@ -109,6 +125,10 @@
   const status = document.getElementById('status');
   const btnConnect = document.getElementById('connect');
   const cmdBtns = [...document.querySelectorAll('button[data-cmd]')];
+  const cmdInput = document.getElementById('cmd');
+  const sendBtn = document.getElementById('sendbtn');
+  const eolSel = document.getElementById('eol');
+  const hist = []; let histPos = 0;
   let port = null, reader = null, writer = null, keepReading = false;
 
   const append = (txt) => {
@@ -120,6 +140,8 @@
   const setConnected = (on) => {
     btnConnect.textContent = on ? 'Desconectar' : 'Conectar serial';
     cmdBtns.forEach(b => b.disabled = !on);
+    cmdInput.disabled = sendBtn.disabled = !on;
+    if (on) cmdInput.focus();
     status.textContent = on ? 'Conectado (115200).' : 'Desconectado.';
   };
 
@@ -157,10 +179,33 @@
   }
 
   btnConnect.addEventListener('click', () => port ? disconnect() : connect());
-  cmdBtns.forEach(b => b.addEventListener('click', async () => {
-    if (!writer) return;
-    await writer.write(new TextEncoder().encode(b.dataset.cmd));
-  }));
+  const eol = () => eolSel.value.replace(/\\r/g, '\r').replace(/\\n/g, '\n');
+  async function send(text) {
+    if (!writer) { status.textContent = 'Conecte a serial primeiro.'; return; }
+    try { await writer.write(new TextEncoder().encode(text)); }
+    catch (e) { status.textContent = 'Falha ao enviar: ' + e.message; }
+  }
+  cmdBtns.forEach(b => b.addEventListener('click', () => send(b.dataset.cmd + eol())));
+  document.getElementById('sendform').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const t = cmdInput.value;
+    if (t) { hist.push(t); histPos = hist.length; }
+    send(t + eol());
+    cmdInput.value = '';
+  });
+  cmdInput.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowUp' && histPos > 0) { cmdInput.value = hist[--histPos]; ev.preventDefault(); }
+    else if (ev.key === 'ArrowDown') { histPos = Math.min(hist.length, histPos + 1); cmdInput.value = hist[histPos] || ''; ev.preventDefault(); }
+  });
+  term.addEventListener('click', () => { if (!cmdInput.disabled && !window.getSelection().toString()) cmdInput.focus(); });
+  document.getElementById('save').addEventListener('click', () => {
+    const blob = new Blob([term.textContent], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'mapa-teclado-' + new Date().toISOString().slice(0, 10) + '.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
   document.getElementById('clear').addEventListener('click', () => { term.textContent = ''; });
   document.getElementById('copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(term.textContent); status.textContent = 'Texto copiado.'; }
